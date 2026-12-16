@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="PokeDash - a live data dashboard built with PokéAPI, vanilla JavaScript and Chart.js">
+  <title>PokeDash | Live Pokémon Data Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="wrap"><h1>PokeDash</h1></div>
+  </header>
+
+  <main class="wrap">
+
+    <!-- Status: loading, last update time, errors -->
+    <section class="status-area" aria-label="Data status">
+      <div class="status-row">
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <p class="live-info"><span class="live-dot" aria-hidden="true"></span>Live &middot; auto-refresh every 1 min &middot; <span id="lastUpdated">waiting for data</span></p>
+      </div>
+      <progress id="progress" max="100" value="0" hidden aria-label="Loading progress"></progress>
+      <div id="errorBox" class="error-box" role="alert" hidden>
+        <p id="errorText"></p>
+      </div>
+    </section>
+
+    <!-- Filters -->
+    <section class="panel" aria-labelledby="filters-title">
+      <h2 id="filters-title">Filters &amp; Sorting</h2>
+      <form class="controls" id="controls" onsubmit="return false;">
+        <div class="field">
+          <label for="loadCount">Pokémon to load</label>
+          <select id="loadCount">
+            <option value="30">First 30</option>
+            <option value="50" selected>First 50</option>
+            <option value="100">First 100</option>
+            <option value="151">All 151 (Gen 1)</option>
+          </select>
+        </div>
+
+        <div class="field field-search">
+          <label for="searchInput">Search by name or ID</label>
+          <input type="search" id="searchInput" placeholder="e.g. pika or 25" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="typeFilter">Type</label>
+          <select id="typeFilter">
+            <option value="all">All types</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="sortBy">Sort by</label>
+          <select id="sortBy">
+            <option value="id">ID</option>
+            <option value="name">Name</option>
+            <option value="total">Total stats</option>
+            <option value="hp">HP</option>
+            <option value="attack">Attack</option>
+            <option value="defense">Defense</option>
+            <option value="special-attack">Sp. Attack</option>
+            <option value="special-defense">Sp. Defense</option>
+            <option value="speed">Speed</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="sortOrder">Order</label>
+          <select id="sortOrder">
+            <option value="asc">Ascending</option>
+            <option value="desc">Descending</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="minTotal">Minimum total stats: <output id="minTotalValue" for="minTotal">0</output></label>
+          <input type="range" id="minTotal" min="0" max="700" step="10" value="0">
+        </div>
+
+        <div class="field field-button">
+          <button type="button" id="resetBtn" class="btn">Reset filters</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- KPI cards -->
+    <section aria-labelledby="summary-title">
+      <h2 id="summary-title" class="visually-hidden">Summary</h2>
+      <div class="kpis" id="kpis"></div>
+    </section>
+
+    <!-- Charts -->
+    <section class="charts-grid" aria-labelledby="charts-title">
+      <h2 id="charts-title" class="visually-hidden">Charts</h2>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h3>Top 10 Pokémon</h3>
+          <div class="inline-field">
+            <label for="chartStat">by</label>
+            <select id="chartStat">
+              <option value="total">Total stats</option>
+              <option value="hp">HP</option>
+              <option value="attack" selected>Attack</option>
+              <option value="defense">Defense</option>
+              <option value="special-attack">Sp. Attack</option>
+              <option value="special-defense">Sp. Defense</option>
+              <option value="speed">Speed</option>
+            </select>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="barChart" role="img" aria-label="Bar chart of the top 10 Pokémon for the chosen stat"></canvas></div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head"><h3>Type distribution</h3></div>
+        <div class="chart-box"><canvas id="typeChart" role="img" aria-label="Doughnut chart showing how many Pokémon belong to each type"></canvas></div>
+      </article>
+    </section>
+
+    <!-- Pokémon cards -->
+    <section aria-labelledby="results-title">
+      <div class="results-head">
+        <h2 id="results-title">Pokémon <span class="muted hint">(click any card for details)</span></h2>
+        <p id="resultCount" class="muted"></p>
+      </div>
+      <ul id="grid" class="grid"></ul>
+      <p id="emptyMsg" class="empty" hidden>No Pokémon match your filters. Try resetting them.</p>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <p>Data from <a href="https://pokeapi.co/" target="_blank" rel="noopener">PokéAPI</a> &middot; Charts by <a href="https://www.chartjs.org/" target="_blank" rel="noopener">Chart.js</a> &middot; Web Technologies assignment</p>
+  </footer>
+
+  <!-- Popup shown when a Pokémon card is clicked -->
+  <dialog id="pokeModal" class="modal" aria-labelledby="modalTitle">
+    <div class="modal-box">
+      <button type="button" class="modal-close" id="modalClose" aria-label="Close popup">&times;</button>
+      <div class="modal-grid">
+        <div id="modalInfo" class="modal-info"></div>
+        <div class="modal-chart">
+          <div class="panel-head">
+            <h3>Stat radar &amp; comparison</h3>
+            <button type="button" id="clearCompare" class="btn btn-small" hidden>Clear comparison</button>
+          </div>
+          <p class="muted">Add Pokémon to the comparison, then open another one to see their stats overlap.</p>
+          <ul id="compareList" class="chips" aria-label="Pokémon being compared"></ul>
+          <div class="chart-box-radar"><canvas id="radarChart" role="img" aria-label="Radar chart comparing the six base stats of the selected Pokémon"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+</body>
+</html>
